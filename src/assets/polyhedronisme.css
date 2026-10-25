@@ -141,6 +141,8 @@ div.container {
 .palette-swatches {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 4px;
     padding: 2px 4px;
     background: rgba(0, 0, 0, 0.04);
@@ -1004,6 +1006,416 @@ label {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-weight: 700;
     color: #8f2916;
+}
+
+/* ============================================================================
+ * Responsive Mobile Layout
+ * ============================================================================ */
+
+@media (max-width: 740px) {
+    body {
+        margin: 0;
+        padding: 4px 8px 20px;
+        box-sizing: border-box;
+        overflow-x: hidden;
+    }
+
+    div.container {
+        width: 100%;
+        max-width: 720px;
+        box-sizing: border-box;
+    }
+
+    div.container > h2 {
+        margin: 2px 0 4px;
+        font-size: 20px;
+        line-height: 1.15;
+    }
+
+    .canvaswrapper {
+        width: 100%;
+        overflow: hidden;
+        border-radius: 4px;
+    }
+
+    #poly {
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+        object-position: center;
+        display: block;
+        float: none;
+        touch-action: none;
+    }
+
+    .controlswrapper {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 4px 6px;
+        margin-top: 5px;
+    }
+
+    .controlswrapper img {
+        width: 22px;
+        height: 22px;
+        padding: 3px;
+        box-sizing: content-box;
+        border-radius: 4px;
+    }
+
+    .controlswrapper > span[style*="width"] {
+        width: 6px !important;
+        overflow: hidden;
+        display: inline-block;
+    }
+
+    #toprot + span[style*="width"] {
+        flex-basis: 100%;
+        width: 100% !important;
+        height: 0;
+        margin: 0;
+        overflow: hidden;
+    }
+
+    #pngsavebutton,
+    #svgsavebutton,
+    #objsavebutton,
+    #stlsavebutton,
+    #glbsavebutton,
+    #x3dsavebutton {
+        font-size: 11.5px !important;
+        font-family: sans-serif;
+        font-weight: 600;
+        line-height: 1;
+        padding: 4px 7px;
+        border: 1px solid rgba(0, 0, 0, 0.22);
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.5);
+    }
+
+    .controlswrapper p.centered {
+        flex-basis: 100%;
+        margin: 1px 0 4px;
+        font-size: 12.5px;
+        line-height: 1.2;
+    }
+
+    .controlswrapper p.centered br {
+        display: none;
+    }
+
+    .specwrapper {
+        width: 100%;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+
+    .spec-row,
+    .palette-row {
+        width: 100%;
+        gap: 5px;
+    }
+
+    .spec-row label,
+    .palette-row label {
+        min-width: auto;
+        font-size: 14px;
+        margin-right: 1px;
+    }
+
+    .spec-row::before,
+    .palette-row::before {
+        content: "";
+        flex-basis: 100%;
+        height: 0;
+        order: 4;
+    }
+
+    .spec-row label { order: 1; }
+    .spec-row #recipe-preset {
+        order: 2;
+        flex: 1 1 160px;
+        max-width: 245px;
+        width: auto;
+    }
+    .spec-row #link {
+        order: 3;
+        font-size: 18px;
+        padding: 3px;
+    }
+    .spec-row #recipe-code-badge,
+    .spec-row #spec,
+    .spec-row #examplepoly,
+    .spec-row #rndpoly {
+        order: 5;
+    }
+
+    .palette-row label { order: 1; }
+    .palette-row #palette-preset {
+        order: 2;
+        flex: 1 1 88px;
+        min-width: 0;
+        width: 102px;
+        max-width: 112px;
+    }
+    .palette-row #shufflecolors,
+    .palette-row #rndcolors,
+    .palette-row #togglehex {
+        order: 3;
+        padding: 3px 6px;
+        font-size: 11px;
+    }
+    .palette-row #palette-swatches,
+    .palette-row .palette-step-group {
+        order: 5;
+    }
+
+    .palette-select {
+        height: 30px;
+        font-size: 13px;
+        padding: 2px 5px;
+        border-radius: 4px;
+    }
+
+    .textbutton {
+        font-size: 11.5px;
+        line-height: 20px;
+        padding: 3px 8px;
+        border-radius: 4px;
+    }
+
+    .recipe-code-badge {
+        height: 28px;
+        font-size: 13px;
+        padding: 2px 9px;
+        max-width: 195px;
+        border-radius: 4px;
+    }
+
+    #spec {
+        width: 185px;
+        height: 28px;
+        font-size: 13.5px;
+        padding: 2px 8px;
+        box-sizing: border-box;
+    }
+
+    #palette {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        font-size: 13px;
+        padding: 5px 8px;
+    }
+
+    .palette-swatches {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 3px 5px;
+        gap: 5px;
+        max-width: calc(100% - 64px);
+    }
+
+    .swatch-item {
+        width: 25px;
+        height: 25px;
+        border-radius: 4px;
+    }
+
+    .swatch-step-btn {
+        width: 25px;
+        height: 25px;
+        font-size: 15px;
+        line-height: 23px;
+        border-radius: 4px;
+    }
+
+    /* Visual Recipe Chain Strip */
+    .recipe-chain-strip {
+        width: 100%;
+        padding: 6px;
+        gap: 5px;
+    }
+
+    .chain-ops-list {
+        display: contents;
+    }
+
+    .chain-add-op-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 12px;
+    }
+
+    .chain-chip {
+        height: 32px;
+        max-width: 100%;
+    }
+
+    .chain-chip-main {
+        padding: 0 7px;
+        font-size: 12.5px;
+        min-width: 0;
+    }
+
+    .chip-code {
+        font-size: 13px;
+    }
+
+    .chip-name {
+        font-size: 11.5px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .chain-chip-remove {
+        width: 21px;
+        font-size: 14px;
+        flex-shrink: 0;
+    }
+
+    .base-step-btn {
+        width: 21px;
+        font-size: 13px;
+    }
+
+    .chain-clear-btn {
+        height: 28px;
+        font-size: 11.5px;
+        padding: 0 7px;
+    }
+
+    /* Contextual Workbench Panel */
+    .recipe-workbench {
+        padding: 8px;
+        gap: 8px;
+    }
+
+    .wb-header {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .wb-title {
+        flex: 1 1 calc(100% - 34px);
+        font-size: 12.5px;
+        line-height: 1.35;
+    }
+
+    .wb-subtitle {
+        font-size: 11.5px;
+    }
+
+    .wb-header-actions {
+        width: 100%;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+
+    .wb-action-btn {
+        padding: 4px 9px;
+        font-size: 11.5px;
+        border-radius: 4px;
+    }
+
+    .wb-close-btn {
+        width: 26px;
+        height: 26px;
+        font-size: 18px;
+        margin-left: auto;
+    }
+
+    .wb-param-section {
+        padding: 8px;
+        gap: 8px;
+    }
+
+    .wb-param-row {
+        gap: 5px 6px;
+    }
+
+    .wb-param-label {
+        min-width: 105px;
+        max-width: 145px;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
+    .wb-slider {
+        flex: 1 1 80px;
+        width: auto;
+        min-width: 70px;
+        height: 22px;
+    }
+
+    .wb-num-input {
+        width: 54px;
+        height: 26px;
+        font-size: 12.5px;
+        box-sizing: border-box;
+        margin-left: auto;
+    }
+
+    .wb-pills-group {
+        order: 3;
+        flex-basis: 100%;
+        gap: 4px;
+        width: 100%;
+    }
+
+    .wb-pill {
+        padding: 4px 8px;
+        font-size: 11.5px;
+        border-radius: 4px;
+    }
+
+    .wb-johnson-select {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .wb-tabs-bar {
+        gap: 5px;
+    }
+
+    .wb-tab-btn {
+        padding: 4px 9px;
+        font-size: 11.5px;
+    }
+
+    .wb-op-grid,
+    .wb-base-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+    }
+
+    .wb-card {
+        padding: 5px 6px;
+        gap: 5px;
+        min-height: 36px;
+    }
+
+    .wb-card-code {
+        font-size: 12.5px;
+    }
+
+    .wb-card-name {
+        font-size: 11px;
+    }
+
+    #docs ul {
+        padding-left: 16px;
+    }
+
+    .container table {
+        margin-left: 0;
+        margin-right: 0;
+    }
 }
 
 

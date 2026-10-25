@@ -721,14 +721,27 @@ const setupApp = function () {
     drawShape();
   }, { passive: false });
 
-  // Implement standard trackball routines
-  // ---------------------------------------
-  canvasEl.addEventListener('mousedown', function (e) {
-    e.preventDefault();
-    MOUSEDOWN = true;
+  // Map client pointer coordinates to logical (CANVAS_WIDTH x CANVAS_HEIGHT) space,
+  // accounting for responsive CSS scaling and mobile object-fit: cover cropping.
+  const clientToCanvas = function (clientX, clientY) {
     const rect = canvasEl.getBoundingClientRect();
-    LastMouseX = e.clientX - rect.left;
-    LastMouseY = e.clientY - rect.top;
+    if (!rect.width || !rect.height) {
+      return [clientX - rect.left, clientY - rect.top];
+    }
+    const scale = Math.max(rect.width / CANVAS_WIDTH, rect.height / CANVAS_HEIGHT);
+    const cx = rect.left + (rect.width / 2);
+    const cy = rect.top + (rect.height / 2);
+    return [
+      _2d_x_offset + ((clientX - cx) / scale),
+      _2d_y_offset + ((clientY - cy) / scale)
+    ];
+  };
+
+  // Implement standard trackball routines (mouse + touch)
+  // ---------------------------------------
+  const startTrackball = function (clientX, clientY) {
+    MOUSEDOWN = true;
+    [LastMouseX, LastMouseY] = clientToCanvas(clientX, clientY);
     // calculate inverse projection of point to sphere
     const tmpvec = invperspT(LastMouseX, LastMouseY,
       _2d_x_offset, _2d_y_offset,
@@ -740,6 +753,30 @@ const setupApp = function () {
     }
     // copy last transform state
     quat.copy(globLastQuat, globQuat);
+  };
+
+  const moveTrackball = function (clientX, clientY) {
+    if (!MOUSEDOWN) return;
+    const [MouseX, MouseY] = clientToCanvas(clientX, clientY);
+    const SphVec = invperspT(MouseX, MouseY,
+      _2d_x_offset, _2d_y_offset,
+      persp_z_max, persp_z_min,
+      persp_ratio, perspective_scale);
+
+    // quick NaN check
+    if (((SphVec[0] * SphVec[1] * SphVec[2] * 0) === 0) &&
+         ((LastSphVec[0] * LastSphVec[1] * LastSphVec[2] * 0) === 0)) {
+      const deltaQ = quat.fromUnitVectors(unit(LastSphVec), unit(SphVec));
+      quat.multiply(deltaQ, globLastQuat, globQuat);
+      quat.normalize(globQuat, globQuat);
+      updateRotM();
+    }
+    drawShape();
+  };
+
+  canvasEl.addEventListener('mousedown', function (e) {
+    e.preventDefault();
+    startTrackball(e.clientX, e.clientY);
   });
 
   canvasEl.addEventListener('mouseup', function (e) {
@@ -755,25 +792,55 @@ const setupApp = function () {
   canvasEl.addEventListener('mousemove', function (e) {
     e.preventDefault();
     if (MOUSEDOWN) {
-      const rect = canvasEl.getBoundingClientRect();
-      const MouseX = e.clientX - rect.left;
-      const MouseY = e.clientY - rect.top;
-      const SphVec = invperspT(MouseX, MouseY,
-        _2d_x_offset, _2d_y_offset,
-        persp_z_max, persp_z_min,
-        persp_ratio, perspective_scale);
-
-      // quick NaN check
-      if (((SphVec[0] * SphVec[1] * SphVec[2] * 0) === 0) &&
-           ((LastSphVec[0] * LastSphVec[1] * LastSphVec[2] * 0) === 0)) {
-        const deltaQ = quat.fromUnitVectors(unit(LastSphVec), unit(SphVec));
-        quat.multiply(deltaQ, globLastQuat, globQuat);
-        quat.normalize(globQuat, globQuat);
-        updateRotM();
-      }
-      drawShape();
+      moveTrackball(e.clientX, e.clientY);
     }
   });
+
+  // Touch rotation (1 finger) and pinch-to-zoom (2 fingers)
+  let lastPinchDist = 0;
+
+  canvasEl.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    if (e.touches.length === 1) {
+      lastPinchDist = 0;
+      startTrackball(e.touches[0].clientX, e.touches[0].clientY);
+    } else if (e.touches.length === 2) {
+      MOUSEDOWN = false;
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      lastPinchDist = Math.hypot(dx, dy);
+    }
+  }, { passive: false });
+
+  canvasEl.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    if (e.touches.length === 1 && MOUSEDOWN) {
+      moveTrackball(e.touches[0].clientX, e.touches[0].clientY);
+    } else if (e.touches.length === 2) {
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      const dist = Math.hypot(dx, dy);
+      if (lastPinchDist > 4 && dist > 4) {
+        perspective_scale *= dist / lastPinchDist;
+        drawShape();
+      }
+      lastPinchDist = dist;
+    }
+  }, { passive: false });
+
+  const handleTouchEnd = function (e) {
+    e.preventDefault();
+    if (e.touches.length === 0) {
+      MOUSEDOWN = false;
+      lastPinchDist = 0;
+    } else if (e.touches.length === 1) {
+      lastPinchDist = 0;
+      startTrackball(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  };
+
+  canvasEl.addEventListener('touchend', handleTouchEnd, { passive: false });
+  canvasEl.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
   // State control via some buttons
   // ---------------------------------------
@@ -795,9 +862,15 @@ const setupApp = function () {
       }
     }
     if (maxUnitX > 1e-9 && maxUnitY > 1e-9) {
+      const rect = canvasEl.getBoundingClientRect();
+      const scale = (rect.width && rect.height)
+        ? Math.max(rect.width / CANVAS_WIDTH, rect.height / CANVAS_HEIGHT)
+        : 1;
+      const visHalfW = (rect.width && scale) ? (rect.width / 2) / scale : _2d_x_offset;
+      const visHalfH = (rect.height && scale) ? (rect.height / 2) / scale : _2d_y_offset;
       const margin = 0.9;
-      const scaleX = (_2d_x_offset * margin) / maxUnitX;
-      const scaleY = (_2d_y_offset * margin) / maxUnitY;
+      const scaleX = (visHalfW * margin) / maxUnitX;
+      const scaleY = (visHalfH * margin) / maxUnitY;
       perspective_scale = Math.min(scaleX, scaleY);
       drawShape();
     }
