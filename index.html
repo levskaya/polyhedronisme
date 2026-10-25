@@ -7,8 +7,8 @@
     <style> 
     body { background: #f0f0e5; }
     </style>
-    <script type="module" crossorigin src="./assets/index-CHUy0Itu.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-B7MHuzEK.css">
+    <script type="module" crossorigin src="./assets/index-Og1nuaO4.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DgjYkC4C.css">
   </head>
   <body>
     <div class="container">
@@ -48,10 +48,15 @@
         <div class="spec-row">
           <label for="spec">recipe</label>
           <select id="recipe-preset" class="palette-select recipe-select" title="Choose a curated example polyhedron"></select>
-          <input id="spec"></input>
+          <span id="recipe-code-badge" class="recipe-code-badge" title="Click to type or paste a recipe directly (press Enter when done)"></span>
+          <input id="spec" hidden spellcheck="false" title="Type a polyhedron recipe and press Enter (e.g. CdakD or n(5,0.4,0.35)tI)"></input>
           <span id="examplepoly" class="textbutton" title="Pick a random curated example">EXAMPLE</span>
           <span id="rndpoly" class="textbutton" title="Synthesize a procedural random recipe">RANDOM</span>
           <a id="link" href="#" title="Copy this URL to share">&#x1F517;&#xFE0E;</a>
+        </div>
+        <div id="recipe-builder" class="recipe-builder">
+          <div id="recipe-chain-row" class="recipe-chain-row"></div>
+          <div id="recipe-workbench" class="recipe-workbench" hidden></div>
         </div>
         <div class="palette-row">
           <label for="palette-preset">palette</label>
