@@ -605,7 +605,7 @@ console.log('Testing curated recipe gallery and procedural random generator...')
 
   assert.strictEqual(JOHNSON_NAMES.length, 93); // 1-indexed 1..92
   assert.strictEqual(Object.keys(BASE_BY_CODE).length, 11);
-  assert.strictEqual(Object.keys(OP_BY_CODE).length, 28);
+  assert.strictEqual(Object.keys(OP_BY_CODE).length, 29);
 
   // Every curated recipe should round-trip identically through parseRecipeToChain -> serializeChainToRecipe
   for (const spec of DEFAULT_RECIPES) {
@@ -630,6 +630,64 @@ console.log('Testing curated recipe gallery and procedural random generator...')
   assert.strictEqual(topoInfo.faceSizeCounts.get(5), 12);
   assert.strictEqual(topoInfo.faceSizeCounts.get(6), 20);
   console.log('✓ Visual recipe chain parser, serializer, and topology inspector passed');
+
+  // 13. Symmetrize ('S') Operator & Point-Group / Cellular Symmetry Tests
+  console.log('Testing Symmetrize (S) operator on Platonic and Johnson solids...');
+  const { extractSymmetryGroup } = await import('../src/geo_operators.js');
+  const { cube, johnson } = await import('../src/polyhedron.js');
+
+  // Verify 3D point-group order extraction on seeds
+  assert.strictEqual(extractSymmetryGroup(cube()).length, 48);       // O_h (order 48)
+  assert.strictEqual(extractSymmetryGroup(johnson(1)).length, 8);    // C_4v (order 8)
+  assert.strictEqual(extractSymmetryGroup(johnson(27)).length, 12);  // D_3h (order 12)
+  assert.strictEqual(extractSymmetryGroup(johnson(91)).length, 8);   // D_2h (order 8)
+  assert.strictEqual(extractSymmetryGroup(johnson(92)).length, 6);   // C_3v (order 6)
+
+  // Verify face-class convergence on Johnson solids and gonzo/Conway ops
+  const symCases = [
+    ['gJ27', 'SgJ27', 2],
+    ['gJ92', 'SgJ92', 4],
+    ['pJ92', 'SpJ92', 7],
+    ['wJ92', 'SwJ92', 8],
+    ['oJ92', 'SoJ92', 4],
+    ['mJ92', 'SmJ92', 4],
+    ['jJ8',  'SjJ8',  3],
+    ['jJ92', 'SjJ92', 7],
+    ['bJ8',  'SbJ8',  5],
+    ['sJ8',  'SsJ8',  4],
+    ['LJ91', 'SLJ91', 9],
+    ['KJ91', 'SKJ91', 6],
+    ['PJ91', 'SPJ91', 9],
+    ['sC',   'SsC',   2],
+    ['sD',   'SsD',   2]
+  ];
+
+  for (const [rawSpec, symSpec, maxClasses] of symCases) {
+    const rawPoly = generatePoly(rawSpec);
+    const symPoly = generatePoly(symSpec);
+    assert.strictEqual(symPoly.faces.length, rawPoly.faces.length);
+    assert.strictEqual(symPoly.vertices.length, rawPoly.vertices.length);
+    assert.strictEqual(
+      symPoly.num_face_classes <= maxClasses,
+      true,
+      `Expected ${symSpec} to have <= ${maxClasses} face classes, got ${symPoly.num_face_classes} (raw ${rawSpec} had ${rawPoly.num_face_classes})`
+    );
+    assert.strictEqual(
+      symPoly.num_face_classes <= rawPoly.num_face_classes,
+      true,
+      `Expected ${symSpec} (${symPoly.num_face_classes}) <= ${rawSpec} (${rawPoly.num_face_classes})`
+    );
+    // Point-group symmetry order of output must be preserved
+    const seedSymOrder = extractSymmetryGroup(rawPoly._parent ? (() => { let c = rawPoly; while (c._parent) c = c._parent; return c; })() : rawPoly).length;
+    const outSymOrder = extractSymmetryGroup(symPoly, 0.12).length;
+    // Chiral ops (g, p, w, s) halve improper reflections into proper rotations
+    assert.strictEqual(
+      outSymOrder >= Math.floor(seedSymOrder / 2),
+      true,
+      `Expected ${symSpec} symmetry group order ${outSymOrder} >= ${Math.floor(seedSymOrder / 2)}`
+    );
+  }
+  console.log('✓ Symmetrize (S) operator and point-group / cellular symmetry tests passed');
 }
 
 console.log('\nAll math and geometry tests passed successfully!');

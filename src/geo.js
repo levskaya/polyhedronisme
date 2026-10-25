@@ -46,9 +46,12 @@ export function __range__ (left, right, inclusive) {
 
 // returns string w. nsigs digits ignoring magnitude
 export const sigfigs = function (N, nsigs) {
-  if (N === 0) return '0';
+  if (abs(N) < 1e-6) return '0';
   const mantissa = N / pow(10, floor(log10(abs(N))));
-  const truncated_mantissa = round(mantissa * pow(10, (nsigs - 1)));
+  let truncated_mantissa = round(mantissa * pow(10, (nsigs - 1)));
+  if (abs(truncated_mantissa) >= pow(10, nsigs)) {
+    truncated_mantissa = round(truncated_mantissa / 10);
+  }
   return `${truncated_mantissa}`;
 };
 

@@ -14,10 +14,11 @@
 /* eslint-disable standard/array-bracket-even-spacing */
 /* eslint-disable no-multi-spaces */
 
-import { add, sub, mult, dot, mag, mag2, unit, normal, orthogonal, edgeDist, midpoint,
-  copyVecArray, tangentPoint, calcCentroid, reciprocal, sqrt, mat3 } from './geo.js';
+import { add, sub, mult, dot, cross, mag, mag2, unit, normal, orthogonal, edgeDist, midpoint,
+  oneThird, tween, copyVecArray, tangentPoint, calcCentroid, reciprocal, faceSignature,
+  sqrt, mat3 } from './geo.js';
 import { dual } from './topo_operators.js';
-import { Polyhedron } from './polyhedron.js';
+import { Polyhedron, COLOR_SENSITIVITY } from './polyhedron.js';
 
 // ================================================================================================
 // Fast 3x3 Matrix Inversion & Linear Algebra (Delegated to mat3)
@@ -514,3 +515,548 @@ export const adjustXYZ = function (poly, nIterations) {
 
   return new Polyhedron(poly.vertices, poly.faces, poly.name);
 };
+
+// ================================================================================================
+// Symmetrize Operator ('S')
+// ================================================================================================
+//
+// Refines polyhedron geometry to carry the original base-polyhedron's symmetry (both global
+// 3D point-group isometries and local cellular regularity on non-spherical / Johnson solids)
+// while converging the congruence face classes produced by Conway and "gonzo" operators:
+//   1. Extracts the exact 3D point-group symmetry G <= O(3) of the base seed via flag-BFS +
+//      Kabsch polar decomposition, and projects onto the symmetric subspace via Reynolds averaging.
+//   2. Reconstructs an intrinsic cellular scaffold along the operator chain, removing the
+//      extrinsic spherical `unit(...)` warp in gyro/propellor/whirl and propagating true
+//      vertex/face anchors across dual/ambo/kis so ortho/meta/join/truncate/bevel/snub
+//      preserve base face/edge/vertex proportions on non-spherical solids.
+//   3. Runs provenance-guided O(2) Procrustes + Planarity ("Shape-Up") local-global iterations
+//      that align sibling sub-faces within each cellular role class to a common planar archetype.
+
+export const extractSymmetryGroup = function (poly, tol = 0.22) {
+  const faces = poly.faces;
+  const nF = faces.length;
+  const nV = poly.vertices.length;
+  if (nF === 0 || nV === 0) return [];
+
+  const vc = calcCentroid(poly.vertices);
+  const V = poly.vertices.map(v => sub(v, vc));
+
+  const heMap = new Map();
+  for (let f = 0; f < nF; f++) {
+    const fv = faces[f];
+    const k = fv.length;
+    for (let i = 0; i < k; i++) {
+      heMap.set(`${fv[i]}_${fv[(i + 1) % k]}`, { f, i });
+    }
+  }
+
+  const k0 = faces[0].length;
+  const vPerms = [];
+  for (let fT = 0; fT < nF; fT++) {
+    if (faces[fT].length !== k0) continue;
+    for (let iT = 0; iT < k0; iT++) {
+      for (const dir of [1, -1]) {
+        const vMap = new Int32Array(nV).fill(-1);
+        const fVis = new Uint8Array(nF);
+        const queue = [[0, 0, fT, iT]];
+        fVis[0] = 1;
+        let ok = true;
+        while (queue.length > 0 && ok) {
+          const [fA, iA, fB, iB] = queue.pop();
+          const fvA = faces[fA];
+          const fvB = faces[fB];
+          const k = fvA.length;
+          if (fvB.length !== k) { ok = false; break; }
+          for (let s = 0; s < k; s++) {
+            const uA = fvA[(iA + s) % k];
+            const uB = fvB[(iB + (dir * s) + (k * 10)) % k];
+            if (vMap[uA] !== -1 && vMap[uA] !== uB) { ok = false; break; }
+            vMap[uA] = uB;
+          }
+          if (!ok) break;
+          for (let s = 0; s < k; s++) {
+            const uA1 = fvA[(iA + s) % k];
+            const uA2 = fvA[(iA + s + 1) % k];
+            const oppA = heMap.get(`${uA2}_${uA1}`);
+            if (!oppA || fVis[oppA.f]) continue;
+            const uB1 = vMap[uA1];
+            const uB2 = vMap[uA2];
+            const oppB = heMap.get(dir === 1 ? `${uB2}_${uB1}` : `${uB1}_${uB2}`);
+            if (!oppB) { ok = false; break; }
+            fVis[oppA.f] = 1;
+            queue.push([oppA.f, oppA.i, oppB.f, dir === 1 ? oppB.i : (oppB.i + 1) % faces[oppB.f].length]);
+          }
+        }
+        if (ok) vPerms.push(vMap);
+      }
+    }
+  }
+
+  let scale2 = 0;
+  for (const v of V) scale2 += mag2(v);
+
+  const ops = [];
+  for (const vMap of vPerms) {
+    const M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < nV; i++) {
+      const a = V[vMap[i]];
+      const b = V[i];
+      M[0] += a[0] * b[0]; M[1] += a[0] * b[1]; M[2] += a[0] * b[2];
+      M[3] += a[1] * b[0]; M[4] += a[1] * b[1]; M[5] += a[1] * b[2];
+      M[6] += a[2] * b[0]; M[7] += a[2] * b[1]; M[8] += a[2] * b[2];
+    }
+    let Q = Array.from(M);
+    const invQ = mat3.create();
+    let ok = true;
+    for (let it = 0; it < 15; it++) {
+      if (!mat3.invert(Q, invQ)) { ok = false; break; }
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          Q[(r * 3) + c] = 0.5 * (Q[(r * 3) + c] + invQ[(c * 3) + r]);
+        }
+      }
+    }
+    if (!ok) continue;
+    let err2 = 0;
+    for (let i = 0; i < nV; i++) {
+      err2 += mag2(sub(mat3.multiplyVec3(Q, V[i]), V[vMap[i]]));
+    }
+    if (Math.sqrt(err2 / (scale2 || 1)) < tol) {
+      const QT = [Q[0], Q[3], Q[6], Q[1], Q[4], Q[7], Q[2], Q[5], Q[8]];
+      ops.push({ vMap, QT });
+    }
+  }
+  return ops;
+};
+
+export const applyReynolds = function (V, groupOps) {
+  if (!groupOps || groupOps.length <= 1) return copyVecArray(V);
+  const nV = V.length;
+  const G = groupOps.length;
+  const vc = calcCentroid(V);
+  const Vc = V.map(v => sub(v, vc));
+  const out = Array.from({ length: nV }, () => [0, 0, 0]);
+  for (const { vMap, QT } of groupOps) {
+    for (let i = 0; i < nV; i++) {
+      const mv = mat3.multiplyVec3(QT, Vc[vMap[i]]);
+      out[i][0] += mv[0] / G;
+      out[i][1] += mv[1] / G;
+      out[i][2] += mv[2] / G;
+    }
+  }
+  return out;
+};
+
+// Intrinsic step-by-step cellular scaffold reconstruction
+const reconstructStep = function (parent, child, opName, opArgs = []) {
+  if (!parent.vertAnchors) parent.vertAnchors = parent.vertices.map(v => v.slice());
+  if (!parent.faceAnchors) parent.faceAnchors = parent.centers();
+  const pRoles = parent.faceRoles || parent.faces.map(f => `${f.length}`);
+
+  const vRoles = Array.from({ length: parent.vertices.length }, () => []);
+  const eRoles = new Map();
+  for (let i = 0; i < parent.faces.length; i++) {
+    const f = parent.faces[i];
+    const r = pRoles[i];
+    for (let k = 0; k < f.length; k++) {
+      const u = f[k];
+      const v = f[(k + 1) % f.length];
+      vRoles[u].push(r);
+      const ek = u < v ? `${u}_${v}` : `${v}_${u}`;
+      if (!eRoles.has(ek)) eRoles.set(ek, []);
+      eRoles.get(ek).push(r);
+    }
+  }
+  const vertRoleStr = vRoles.map(arr => arr.slice().sort().join(','));
+  const edgeRoleStr = (u, v) => {
+    const ek = u < v ? `${u}_${v}` : `${v}_${u}`;
+    return (eRoles.get(ek) || []).slice().sort().join(',');
+  };
+
+  const pVerts = parent.vertAnchors;
+  const pFaces = parent.faceAnchors;
+  const pNormals = parent.faces.map(f => normal(f.map(vi => pVerts[vi])));
+  const eLen = parent.minEdgeLength() || 1.0;
+
+  if (opName === 'd') {
+    child.vertices = pFaces.map(v => v.slice());
+    child.vertAnchors = pFaces.map(v => v.slice());
+    child.faceAnchors = pVerts.map(v => v.slice());
+    child.faceRoles = vertRoleStr.map(r => `dualV(${r})`);
+    return;
+  }
+
+  if (opName === 'r') {
+    child.vertices = pVerts.map(v => mult(-1, v));
+    child.vertAnchors = child.vertices.map(v => v.slice());
+    child.faceAnchors = pFaces.map(f => mult(-1, f));
+    child.faceRoles = pRoles.slice();
+    return;
+  }
+
+  if (!child.vertNames || !child.faceNames) {
+    child.vertAnchors = child.vertices.map(v => v.slice());
+    child.faceAnchors = child.centers();
+    child.faceRoles = child.faces.map(f => `${f.length}`);
+    return;
+  }
+
+  const newV = child.vertices.map(v => v.slice());
+  const vAnchors = child.vertices.map(v => v.slice());
+
+  for (let idx = 0; idx < child.vertNames.length; idx++) {
+    const vn = child.vertNames[idx];
+    let m;
+    if ((m = vn.match(/^v(\d+)$/))) {
+      const vi = +m[1];
+      newV[idx] = pVerts[vi].slice();
+      vAnchors[idx] = pVerts[vi].slice();
+    } else if ((m = vn.match(/^center(\d+)$/))) {
+      const fi = +m[1];
+      const lift = opName === 'g' ? 0.22 * eLen : 0.0;
+      const pos = add(pFaces[fi], mult(lift, pNormals[fi]));
+      newV[idx] = pos;
+      vAnchors[idx] = pFaces[fi].slice();
+    } else if ((m = vn.match(/^apex(\d+)$/))) {
+      const fi = +m[1];
+      const apexdist = opArgs.length >= 2 ? opArgs[1] : (parent._op === 'd' ? 0.0 : 0.1 * eLen);
+      const pos = add(pFaces[fi], mult(apexdist, pNormals[fi]));
+      newV[idx] = pos;
+      vAnchors[idx] = pFaces[fi].slice();
+    } else if ((m = vn.match(/^(\d+)~(\d+)$/))) {
+      const v1 = +m[1];
+      const v2 = +m[2];
+      const pos = oneThird(pVerts[v1], pVerts[v2]);
+      newV[idx] = pos;
+      vAnchors[idx] = pos;
+    } else if ((m = vn.match(/^center(\d+)~(\d+)$/))) {
+      const fi = +m[1];
+      const v1 = +m[2];
+      const f = parent.faces[fi];
+      const k = f.indexOf(v1);
+      const v2 = f[(k + 1) % f.length];
+      const v1_2 = oneThird(pVerts[v1], pVerts[v2]);
+      const cOut = add(pFaces[fi], mult(0.18 * eLen, pNormals[fi]));
+      const pos = oneThird(cOut, v1_2);
+      newV[idx] = pos;
+      vAnchors[idx] = pos;
+    } else if ((m = vn.match(/^(\d+)_(\d+)$/))) {
+      const a = +m[1];
+      const b = +m[2];
+      if (opName === 'c') {
+        const pos = add(tween(pVerts[b], pFaces[a], 0.32), mult(0.18 * eLen, pNormals[a]));
+        newV[idx] = pos;
+        vAnchors[idx] = pos;
+      } else {
+        const mp = midpoint(pVerts[a], pVerts[b]);
+        newV[idx] = mp;
+        vAnchors[idx] = mp;
+      }
+    } else if ((m = vn.match(/^inner_(\d+)_(\d+)_(\d+)$/))) {
+      const fi = +m[1];
+      const v1 = +m[2];
+      const v2 = +m[3];
+      const mp = midpoint(pVerts[v1], pVerts[v2]);
+      const pos = midpoint(mp, pFaces[fi]);
+      newV[idx] = pos;
+      vAnchors[idx] = pos;
+    } else if ((m = vn.match(/^v(\d+)~v(\d+)$/))) {
+      const v1 = +m[1];
+      const v2 = +m[2];
+      let fi = 0;
+      for (let fIdx = 0; fIdx < parent.faces.length; fIdx++) {
+        const f = parent.faces[fIdx];
+        for (let k = 0; k < f.length; k++) {
+          if (f[k] === v1 && f[(k + 1) % f.length] === v2) {
+            fi = fIdx;
+            break;
+          }
+        }
+      }
+      const pos = midpoint(midpoint(pVerts[v1], pVerts[v2]), pFaces[fi]);
+      newV[idx] = pos;
+      vAnchors[idx] = pos;
+    } else if ((m = vn.match(/^f(\d+)v(\d+)$/)) && opName === 'n') {
+      const fi = +m[1];
+      const vi = +m[2];
+      const inset_dist = opArgs.length >= 2 ? opArgs[1] : 0.5;
+      const popout_dist = opArgs.length >= 3 ? opArgs[2] : -0.2;
+      const pos = add(tween(pVerts[vi], pFaces[fi], inset_dist), mult(popout_dist, pNormals[fi]));
+      newV[idx] = pos;
+      vAnchors[idx] = pos;
+    }
+  }
+
+  child.vertices = newV;
+  child.vertAnchors = vAnchors;
+
+  const cCenters = child.centers();
+  child.faceAnchors = new Array(child.faces.length);
+  child.faceRoles = new Array(child.faces.length);
+
+  for (let fIdx = 0; fIdx < child.faces.length; fIdx++) {
+    const fn = child.faceNames[fIdx] || '';
+    let m;
+    if ((m = fn.match(/^orig(\d+)$/))) {
+      child.faceAnchors[fIdx] = pFaces[+m[1]].slice();
+      child.faceRoles[fIdx] = `orig(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^dual(\d+)$/))) {
+      child.faceAnchors[fIdx] = pVerts[+m[1]].slice();
+      child.faceRoles[fIdx] = `dual(${vertRoleStr[+m[1]]})`;
+    } else if ((m = fn.match(/^(\d+)_v(\d+)$/))) {
+      const fi = +m[1];
+      const v1 = +m[2];
+      const f = parent.faces[fi];
+      const v2 = f[(f.indexOf(v1) + 1) % f.length];
+      const p1 = pVerts[v1];
+      const p2 = pVerts[v2];
+      const p3 = pFaces[fi];
+      child.faceAnchors[fIdx] = add(mult(0.5, p3), mult(0.25, add(p1, p2)));
+      child.faceRoles[fIdx] = `kis(${pRoles[fi]}:${vertRoleStr[v1]}:${vertRoleStr[v2]})`;
+    } else if ((m = fn.match(/^in(\d+)$/))) {
+      child.faceAnchors[fIdx] = pFaces[+m[1]].slice();
+      child.faceRoles[fIdx] = `in(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^c(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `c(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^f_in_(\d+)$/))) {
+      child.faceAnchors[fIdx] = pFaces[+m[1]].slice();
+      child.faceRoles[fIdx] = `f_in(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^(\d+)f(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `blade(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^f(\d+)_(\d+)_(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `fedge(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^f(\d+)_(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `fcorner(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^f(\d+)v(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `pcorner(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^fv(\d+)~v(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `pedge(${edgeRoleStr(+m[1], +m[2])})`;
+    } else if ((m = fn.match(/^hex(\d+)_(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `hex(${edgeRoleStr(+m[1], +m[2])})`;
+    } else if ((m = fn.match(/^fj(\d+)_(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `fj(${edgeRoleStr(+m[1], +m[2])})`;
+    } else if ((m = fn.match(/^ex(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `ex(${pRoles[+m[1]]})`;
+    } else if ((m = fn.match(/^(\d+)v(\d+)$/))) {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `collar(${pRoles[+m[1]]})`;
+    } else {
+      child.faceAnchors[fIdx] = cCenters[fIdx];
+      child.faceRoles[fIdx] = `role_${child.faces[fIdx].length}`;
+    }
+  }
+};
+
+export const symmetrize = function (poly, Niter = 60) {
+  if (Niter === undefined || Niter <= 1) { Niter = 60; }
+  console.log(`Symmetrizing ${poly.name}...`);
+
+  // 1. Unwind provenance chain to the base seed polyhedron
+  const chain = [];
+  let curr = poly;
+  while (curr && curr._parent) {
+    chain.push(curr);
+    curr = curr._parent;
+  }
+  chain.reverse();
+
+  // Clone vertices on chain nodes before reconstructing so inputs are not mutated
+  const base = new Polyhedron(copyVecArray(curr.vertices), curr.faces, curr.name);
+  const baseGroup = extractSymmetryGroup(base, 0.22);
+  base.vertices = applyReynolds(base.vertices, baseGroup);
+  base.vertAnchors = base.vertices.map(v => v.slice());
+  base.faceAnchors = base.centers();
+  base.faceRoles = base.faces.map(f => `${f.length}`);
+
+  let parent = base;
+  for (const origStep of chain) {
+    const stepPoly = new Polyhedron(copyVecArray(origStep.vertices), origStep.faces, origStep.name);
+    stepPoly._parent = parent;
+    stepPoly._op = origStep._op;
+    stepPoly._opArgs = origStep._opArgs;
+    stepPoly.vertNames = origStep.vertNames;
+    stepPoly.faceNames = origStep.faceNames;
+    reconstructStep(parent, stepPoly, stepPoly._op, stepPoly._opArgs);
+    parent = stepPoly;
+  }
+
+  const workPoly = parent;
+  const finalGroup = extractSymmetryGroup(workPoly, 0.22);
+  const edges = workPoly.edges();
+  let V = applyReynolds(workPoly.vertices, finalGroup);
+  V = recenter(V, edges);
+  V = rescale(V);
+
+  const faces = workPoly.faces;
+  const nF = faces.length;
+  const nV = V.length;
+
+  const countClasses = (verts) => {
+    const mem = new Set();
+    for (let fIdx = 0; fIdx < nF; fIdx++) {
+      mem.add(faceSignature(faces[fIdx].map(vi => verts[vi]), COLOR_SENSITIVITY));
+    }
+    return mem.size;
+  };
+
+  let bestV = copyVecArray(V);
+  let bestClasses = countClasses(V);
+
+  const roles = workPoly.faceRoles || faces.map(f => `r_${f.length}`);
+  const roleGroups = new Map();
+  for (let fi = 0; fi < nF; fi++) {
+    const key = `${faces[fi].length}|${roles[fi]}`;
+    if (!roleGroups.has(key)) roleGroups.set(key, []);
+    roleGroups.get(key).push(fi);
+  }
+
+  const projectFace2D = (fi, verts) => {
+    const f = faces[fi];
+    const pts3 = f.map(v => verts[v]);
+    const c = calcCentroid(pts3);
+    let n = normal(pts3);
+    if (mag2(n) < 1e-12) n = [0, 0, 1];
+    let u = sub(pts3[0], c);
+    u = sub(u, mult(dot(u, n), n));
+    if (mag2(u) < 1e-12) u = [1, 0, 0];
+    u = unit(u);
+    const vAx = cross(n, u);
+    const pts2 = pts3.map(pt => {
+      const d = sub(pt, c);
+      return [dot(d, u), dot(d, vAx)];
+    });
+    return { c, u, vAx, n, pts2 };
+  };
+
+  const fitO2At = (pts2, ref2, shift, dir) => {
+    const k = pts2.length;
+    let cLab = 0;
+    let sLab = 0;
+    for (let i = 0; i < k; i++) {
+      const idx = (shift + (dir * i) + (k * 10)) % k;
+      const px = pts2[idx][0];
+      const py = dir * pts2[idx][1];
+      const rx = ref2[i][0];
+      const ry = ref2[i][1];
+      cLab += (px * rx) + (py * ry);
+      sLab += (px * ry) - (py * rx);
+    }
+    const norm = Math.hypot(cLab, sLab) || 1;
+    const cosT = cLab / norm;
+    const sinT = sLab / norm;
+    let err = 0;
+    for (let i = 0; i < k; i++) {
+      const idx = (shift + (dir * i) + (k * 10)) % k;
+      const px = pts2[idx][0];
+      const py = dir * pts2[idx][1];
+      const dx = ((px * cosT) - (py * sinT)) - ref2[i][0];
+      const dy = ((px * sinT) + (py * cosT)) - ref2[i][1];
+      err += (dx * dx) + (dy * dy);
+    }
+    return { cosT, sinT, err };
+  };
+
+  // Lock (shift, dir) alignments per role group at iter = 0
+  const classes = [];
+  for (const [, fList] of roleGroups.entries()) {
+    const k = faces[fList[0]].length;
+    const refProj = projectFace2D(fList[0], V).pts2;
+    const members = [];
+    for (const fi of fList) {
+      const pts2 = projectFace2D(fi, V).pts2;
+      let bestS = 0;
+      let bestD = 1;
+      let bestE = Infinity;
+      for (const dir of [1, -1]) {
+        for (let s = 0; s < k; s++) {
+          const fit = fitO2At(pts2, refProj, s, dir);
+          if (fit.err < bestE) {
+            bestE = fit.err;
+            bestS = s;
+            bestD = dir;
+          }
+        }
+      }
+      members.push({ fi, shift: bestS, dir: bestD });
+    }
+    classes.push({ k, members });
+  }
+
+  for (let iter = 0; iter < Niter; iter++) {
+    const nextV = Array.from({ length: nV }, () => [0, 0, 0]);
+    const countV = new Int32Array(nV);
+
+    for (const cls of classes) {
+      const k = cls.k;
+      const mLen = cls.members.length;
+      const projs = cls.members.map(m => projectFace2D(m.fi, V));
+      const ref2 = projs[0].pts2;
+      const avg2 = Array.from({ length: k }, () => [0, 0]);
+      const fits = [];
+
+      for (let m = 0; m < mLen; m++) {
+        const { shift, dir } = cls.members[m];
+        const fit = fitO2At(projs[m].pts2, ref2, shift, dir);
+        fits.push(fit);
+        const { cosT, sinT } = fit;
+        for (let i = 0; i < k; i++) {
+          const idx = (shift + (dir * i) + (k * 10)) % k;
+          const px = projs[m].pts2[idx][0];
+          const py = dir * projs[m].pts2[idx][1];
+          avg2[i][0] += ((px * cosT) - (py * sinT)) / mLen;
+          avg2[i][1] += ((px * sinT) + (py * cosT)) / mLen;
+        }
+      }
+
+      for (let m = 0; m < mLen; m++) {
+        const { fi, shift, dir } = cls.members[m];
+        const f = faces[fi];
+        const { c, u, vAx } = projs[m];
+        const { cosT, sinT } = fits[m];
+        for (let i = 0; i < k; i++) {
+          const idx = (shift + (dir * i) + (k * 10)) % k;
+          const px = (avg2[i][0] * cosT) + (avg2[i][1] * sinT);
+          const py = dir * ((-avg2[i][0] * sinT) + (avg2[i][1] * cosT));
+          const target3D = add(c, add(mult(px, u), mult(py, vAx)));
+          const vIdx = f[idx];
+          nextV[vIdx] = add(nextV[vIdx], target3D);
+          countV[vIdx]++;
+        }
+      }
+    }
+
+    for (let i = 0; i < nV; i++) {
+      if (countV[i] > 0) {
+        V[i] = tween(V[i], mult(1 / countV[i], nextV[i]), 0.6);
+      }
+    }
+    V = applyReynolds(V, finalGroup);
+    V = recenter(V, edges);
+    V = rescale(V);
+    const cCount = countClasses(V);
+    if (cCount < bestClasses) {
+      bestClasses = cCount;
+      bestV = copyVecArray(V);
+    }
+  }
+
+  const outPoly = new Polyhedron(bestV, poly.faces, poly.name);
+  outPoly._parent = poly;
+  outPoly._op = 'S';
+  outPoly._opArgs = [Niter];
+  outPoly.vertAnchors = bestV.map(v => v.slice());
+  outPoly.faceAnchors = outPoly.centers();
+  outPoly.faceRoles = roles.slice();
+  return outPoly;
+};
+
+

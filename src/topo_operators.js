@@ -135,14 +135,17 @@ export class Polyflag {
   topoly () {
     const poly = new Polyhedron();
     poly.vertices = new Array(this.vertices.size);
+    poly.vertNames = new Array(this.vertices.size);
 
     let ctr = 0; // first number the vertices
     for (const [vname, coords] of this.vertices) {
       poly.vertices[ctr] = coords;
+      poly.vertNames[ctr] = String(vname);
       this.vertidxs.set(vname, ctr++);
     }
 
     poly.faces = new Array(this.flags.size);
+    poly.faceNames = new Array(this.flags.size);
     ctr = 0;
     for (const [fname, face] of this.flags) {
       const first = face.values().next();
@@ -165,10 +168,12 @@ export class Polyflag {
           throw new Error(`Bad flag spec, have a neverending face: ${fname}`);
         }
       } while (v !== v0);
+      poly.faceNames[ctr] = String(fname);
       poly.faces[ctr++] = polyFace;
     }
     if (ctr < poly.faces.length) {
       poly.faces.length = ctr;
+      poly.faceNames.length = ctr;
     }
     poly.name = 'unknown polyhedron';
     return poly;
@@ -231,6 +236,7 @@ const forEachCorner = (face, fn) => {
 // only kis n-sided faces, but n==0 means kis all.
 //
 export const kisN = function (poly, n = 0, apexdist = 0.1) {
+  const hasExplicitApex = arguments.length >= 3 && arguments[2] !== undefined;
   if (!n) { n = 0; }
   console.log(`Taking kis of ${n === 0 ? '' : n}-sided faces of ${poly.name}...`);
 
@@ -264,6 +270,9 @@ export const kisN = function (poly, n = 0, apexdist = 0.1) {
 
   const newpoly = flag.topoly();
   newpoly.name = `k${n === 0 ? '' : n}${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'k';
+  newpoly._opArgs = hasExplicitApex ? [n, apexdist] : (n ? [n] : []);
   return newpoly;
 };
 
@@ -296,6 +305,9 @@ export const ambo = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `a${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'a';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -340,6 +352,9 @@ export const gyro = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `g${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'g';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -378,6 +393,9 @@ export const propellor = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `p${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'p';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -389,7 +407,11 @@ export const reflect = function (poly) {
   console.log(`Taking reflection of ${poly.name}...`);
   const newVertices = poly.vertices.map(v => mult(-1, v));
   const newFaces = poly.faces.map(f => f.slice().reverse());
-  return new Polyhedron(newVertices, newFaces, `r${poly.name}`);
+  const newpoly = new Polyhedron(newVertices, newFaces, `r${poly.name}`);
+  newpoly._parent = poly;
+  newpoly._op = 'r';
+  newpoly._opArgs = [];
+  return newpoly;
 };
 
 
@@ -437,6 +459,9 @@ export const dual = function (poly) {
 
   const dpoly = flag.topoly(); // build topological dual from flags
   dpoly.name = poly.name[0] !== 'd' ? `d${poly.name}` : poly.name.slice(1);
+  dpoly._parent = poly;
+  dpoly._op = 'd';
+  dpoly._opArgs = [];
   return dpoly;
 };
 
@@ -493,6 +518,9 @@ export const chamfer = function (poly, dist = 0.5) {
 
   const newpoly = flag.topoly();
   newpoly.name = `c${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'c';
+  newpoly._opArgs = [dist];
   return newpoly;
 };
 
@@ -542,6 +570,9 @@ export const whirl = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `w${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'w';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -580,6 +611,9 @@ export const quinto = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `q${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'q';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -627,6 +661,9 @@ export const insetN = function (poly, n = 0, inset_dist = 0.5, popout_dist = -0.
 
   const newpoly = flag.topoly();
   newpoly.name = `n${n === 0 ? '' : n}${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'n';
+  newpoly._opArgs = [n, inset_dist, popout_dist];
   return newpoly;
 };
 
@@ -683,6 +720,9 @@ export const lace = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `L${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'L';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -722,6 +762,9 @@ export const joinlace = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `I${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'I';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -761,6 +804,9 @@ export const stake = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `K${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'K';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -802,6 +848,9 @@ export const perspectiva1 = function (poly) {
 
   const newpoly = flag.topoly();
   newpoly.name = `P${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'P';
+  newpoly._opArgs = [];
   return newpoly;
 };
 
@@ -868,6 +917,9 @@ export const hollow = function (poly, inset_dist = 0.5, thickness = 0.2) {
 
   const newpoly = flag.topoly();
   newpoly.name = `H${poly.name}`;
+  newpoly._parent = poly;
+  newpoly._op = 'H';
+  newpoly._opArgs = [inset_dist, thickness];
   return newpoly;
 };
 
@@ -1013,5 +1065,9 @@ export const trisub = function (poly, m = 2, n = 0) {
   }
 
   const opLabel = n === 0 ? `u${m}` : `u(${m},${n})`;
-  return new Polyhedron(uniqVs, faces, `${opLabel}${poly.name}`);
+  const newpoly = new Polyhedron(uniqVs, faces, `${opLabel}${poly.name}`);
+  newpoly._parent = poly;
+  newpoly._op = 'u';
+  newpoly._opArgs = [m, n];
+  return newpoly;
 };

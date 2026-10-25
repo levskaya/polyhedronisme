@@ -347,6 +347,12 @@ export const OP_ICONS = {
     <polygon points="12,3.5 19.8,8.5 16.8,18.2 7.2,18.2 4.2,8.5" fill="#c84b31" fill-opacity="0.2"/>
     <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
   `),
+  // S: Symmetrize — point-group & cellular symmetry projection
+  S: svgWrap(`
+    <polygon points="12,3 20.5,8.5 17.5,19 6.5,19 3.5,8.5" fill="#c84b31" fill-opacity="0.2"/>
+    <path d="M12,2 L12,22 M3,11.5 L21,11.5" stroke-dasharray="1.8 1.8" stroke-opacity="0.65"/>
+    <polygon points="12,6.8 16.5,10.2 14.8,15.8 9.2,15.8 7.5,10.2" fill="#c84b31" fill-opacity="0.24"/>
+  `),
   // A: Adjust — spherical relaxation
   A: svgWrap(`
     <circle cx="12" cy="12" r="8.8" fill="#c84b31" fill-opacity="0.15"/>
@@ -1034,6 +1040,37 @@ export const OP_CATALOG = [
           { label: 'Fast (25)', val: 25 },
           { label: 'Medium (60)', val: 60 },
           { label: 'Deep (200)', val: 200 }
+        ]
+      }
+    ],
+    getParams: (args = []) => ({
+      iter: args.length >= 1 ? Math.max(0, Math.round(args[0])) : 0
+    }),
+    buildArgs: ({ iter = 0 }) => {
+      const it = Math.max(0, Math.round(iter));
+      return it <= 1 ? [] : [it];
+    }
+  },
+  {
+    op: 'S',
+    name: 'Symmetrize',
+    category: 'refine',
+    desc: 'Enforces the base polyhedron point-group and cellular symmetry to converge face congruence classes without spherical distortion.',
+    svg: OP_ICONS.S,
+    params: [
+      {
+        key: 'iter',
+        label: 'Refinement Steps (0 = Auto 60)',
+        type: 'int',
+        min: 0,
+        max: 150,
+        step: 5,
+        default: 0,
+        presets: [
+          { label: 'Auto (60)', val: 0 },
+          { label: 'Fast (20)', val: 20 },
+          { label: 'Medium (60)', val: 60 },
+          { label: 'Deep (120)', val: 120 }
         ]
       }
     ],

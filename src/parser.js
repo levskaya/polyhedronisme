@@ -67,6 +67,7 @@ const opMap = {
   // join kis-kis ?
   'Z': topo.triangulate,
   'C': geo.canonicalize,
+  'S': geo.symmetrize,
   'A': geo.adjustXYZ
 };
 // unclaimed: yihfzv
