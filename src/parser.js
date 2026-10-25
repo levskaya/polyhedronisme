@@ -21,6 +21,10 @@ export const setOpParser = function (parser) {
   opParser = parser;
 };
 
+export const parseOpList = function (spec) {
+  return opParser.parse(spec);
+};
+
 
 // Parser Routines
 // ===================================================================================================
@@ -73,6 +77,7 @@ const specReplacements = [
   [/b/g, 'ta'],   // b --> ta   (abbr. for bevel)
   [/o/g, 'jj'],   // o --> jj   (abbr. for ortho)
   [/m/g, 'kj'],   // m --> kj   (abbr. for meta)
+  [/t\(([^)]+)\)/g, 'dk($1)d'], // t(n,...) --> dk(n,...)d
   [/t(\d*)/g, 'dk$1d'],  // t(n) --> dk(n)d  (dual operations)
   [/j/g, 'da'],   // j --> da   (dual-ambo, since ad = a)
   [/s/g, 'dg'],   // s --> dg   (dual-gyro, since gd = g)

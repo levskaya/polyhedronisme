@@ -590,7 +590,46 @@ console.log('Testing curated recipe gallery and procedural random generator...')
       assert.strictEqual(Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]), true, `Random recipe ${rndSpec} produced NaN/Inf vertex`);
     }
   }
+  console.log('✓ Curated recipe gallery and procedural random generator passed');
+
+  // 12. Visual Recipe Chain Parser, Serializer & Parameter Inspector Tests
+  console.log('Testing visual recipe chain parser, serializer, and topology inspector...');
+  const {
+    parseRecipeToChain,
+    serializeChainToRecipe,
+    inspectChainStepTopology,
+    OP_BY_CODE,
+    BASE_BY_CODE,
+    JOHNSON_NAMES
+  } = await import('../src/recipe_ui.js');
+
+  assert.strictEqual(JOHNSON_NAMES.length, 93); // 1-indexed 1..92
+  assert.strictEqual(Object.keys(BASE_BY_CODE).length, 11);
+  assert.strictEqual(Object.keys(OP_BY_CODE).length, 28);
+
+  // Every curated recipe should round-trip identically through parseRecipeToChain -> serializeChainToRecipe
+  for (const spec of DEFAULT_RECIPES) {
+    const chain = parseRecipeToChain(spec);
+    const serialized = serializeChainToRecipe(chain);
+    assert.strictEqual(serialized, spec, `Recipe round-trip mismatch: ${spec} -> ${serialized}`);
+  }
+
+  // Verify parameterized inset operator getParams / buildArgs
+  const insetDef = OP_BY_CODE.n;
+  assert.deepStrictEqual(insetDef.getParams([]), { n: 0, inset: 0.5, depth: -0.2 });
+  assert.deepStrictEqual(insetDef.getParams([5]), { n: 5, inset: 0.5, depth: -0.2 });
+  assert.deepStrictEqual(insetDef.getParams([5, 0.4, 0.35]), { n: 5, inset: 0.4, depth: 0.35 });
+  assert.deepStrictEqual(insetDef.buildArgs({ n: 0, inset: 0.5, depth: -0.2 }), []);
+  assert.deepStrictEqual(insetDef.buildArgs({ n: 5, inset: 0.5, depth: -0.2 }), [5]);
+  assert.deepStrictEqual(insetDef.buildArgs({ n: 5, inset: 0.4, depth: 0.35 }), [5, 0.4, 0.35]);
+
+  // Verify step topology inspection on n(5,0.4,0.35)tI (suffix is tI: 12 pentagons, 20 hexagons)
+  const buckyChain = parseRecipeToChain('n(5,0.4,0.35)tI');
+  const topoInfo = inspectChainStepTopology(buckyChain, 0);
+  assert.deepStrictEqual(topoInfo.faceSizes, [5, 6]);
+  assert.strictEqual(topoInfo.faceSizeCounts.get(5), 12);
+  assert.strictEqual(topoInfo.faceSizeCounts.get(6), 20);
+  console.log('✓ Visual recipe chain parser, serializer, and topology inspector passed');
 }
-console.log('✓ Curated recipe gallery and procedural random generator passed');
 
 console.log('\nAll math and geometry tests passed successfully!');

@@ -13,6 +13,7 @@ import { add, clone, eye3, mv3, mm3, getVec2VecRotM, perspT, invperspT,
 import { rwb_palette, PRESET_PALETTES, sortFaces, palette, rndcolors,
   shufflePalette, normalizeHex } from './polyhedron.js';
 import { PRESET_RECIPE_GROUPS, DEFAULT_RECIPES, generateRandomRecipe } from './recipes.js';
+import { initRecipeUI } from './recipe_ui.js';
 import { generatePoly, setOpParser } from './parser.js';
 import defaultOpParser from './original.pegjs';
 import { rewriteLegacyRecipe, setLegacyOpParser } from './legacy_parser.js';
@@ -559,27 +560,41 @@ const setupApp = function () {
   // draw it
   drawShape();
 
+  let recipeUI = null;
+
   // Apply a recipe spec string, rebuild polyhedron, and sync UI
-  const applyRecipeSpec = function (rawSpec) {
+  const applyRecipeSpec = function (rawSpec, opts = {}) {
     const trimmed = (rawSpec || '').trim();
-    if (!trimmed) return;
-    specEl.value = trimmed;
+    if (!trimmed) return false;
     const nextSpecs = trimmed.split(/\s+/g).slice(0, 2);
-    globPolys = nextSpecs.map(x => generatePoly(x));
+    try {
+      globPolys = nextSpecs.map(x => generatePoly(x));
+      specEl.classList.remove('spec-error');
+    } catch (err) {
+      console.warn('Invalid recipe spec:', trimmed, err);
+      specEl.classList.add('spec-error');
+      return false;
+    }
+    specEl.value = trimmed;
     syncRecipePresetSelect(nextSpecs[0]);
+    if (recipeUI && !opts.fromVisualBuilder) {
+      recipeUI.syncFromSpec(trimmed);
+    }
     updateStats();
     refreshSwatchVisuals();
     setLink();
     drawShape();
+    return true;
   };
+
+  // Initialize interactive visual [op][op][op][base] recipe builder
+  recipeUI = initRecipeUI({
+    onApplySpec: applyRecipeSpec,
+    getCurrentSpec: () => specEl.value
+  });
 
   // Event Handlers
   // ----------------------------------------------------
-
-  // when spec changes in input, parse and draw new polyhedra
-  specEl.addEventListener('change', function () {
-    applyRecipeSpec(specEl.value);
-  });
 
   // curated recipe preset selection
   if (recipePresetEl) {

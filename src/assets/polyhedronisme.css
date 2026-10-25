@@ -318,3 +318,692 @@ label {
 
 .footer { text-align: center; font-size: 12px; }
 
+[hidden] {
+    display: none !important;
+}
+
+/* ============================================================================
+ * Visual [op][op][op][base] Recipe Builder & Parameter Workbench
+ * ============================================================================ */
+
+#spec.spec-error {
+    border-color: #c84b31;
+    background: #fff5f3;
+}
+
+.recipe-code-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    height: 22px;
+    box-sizing: border-box;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    color: #3a3a2c;
+    background: rgba(0, 0, 0, 0.045);
+    border: 1px dashed #aaa89a;
+    border-radius: 3px;
+    cursor: pointer;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.recipe-code-badge:hover {
+    background: #fafaf5;
+    border-color: #555;
+    border-style: solid;
+}
+
+.recipe-builder {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.recipe-chain-row {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+.recipe-chain-strip {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 8px;
+    background: rgba(0, 0, 0, 0.035);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 6px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.chain-ops-list {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.chain-add-op-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 30px;
+    padding: 0 9px;
+    font-family: sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #252519;
+    background: #fafaf5;
+    border: 1px dashed #666;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.chain-add-op-btn .add-plus {
+    font-size: 14px;
+    font-weight: 700;
+    color: #b83b24;
+    line-height: 1;
+}
+
+.chain-add-op-btn:hover {
+    background: #e6e6da;
+    border-style: solid;
+    border-color: #222;
+}
+
+.chain-add-op-btn.active {
+    background: #252519;
+    color: #fafaf5;
+    border-style: solid;
+    border-color: #252519;
+}
+
+.chain-add-op-btn.active .add-plus {
+    color: #ff8e72;
+}
+
+.chain-chip {
+    display: inline-flex;
+    align-items: stretch;
+    height: 30px;
+    background: #fafaf5;
+    border: 1px solid #9a9a8c;
+    border-radius: 4px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    user-select: none;
+    transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease, background 0.1s ease;
+}
+
+.chain-chip:hover {
+    border-color: #444;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.09);
+}
+
+.chain-chip.selected {
+    border-color: #b83b24;
+    background: #fff9f5;
+    box-shadow: 0 0 0 1px #b83b24, 0 2px 5px rgba(184, 59, 36, 0.18);
+}
+
+.chain-chip.chip-dragging {
+    transform: scale(1.06);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    border-color: #111;
+    z-index: 10;
+    cursor: grabbing;
+}
+
+.chain-base-chip {
+    background: #f4efe2;
+    border-color: #87765c;
+    border-width: 1px 1px 1px 2.5px;
+}
+
+.chain-base-chip:hover {
+    background: #ede6d5;
+    border-color: #4a3f2f;
+}
+
+.chain-base-chip.selected {
+    border-color: #b83b24;
+    background: #fff7ed;
+}
+
+.chain-chip-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 7px;
+    border: none;
+    background: transparent;
+    color: #252519;
+    cursor: pointer;
+    font-family: sans-serif;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.chip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: #2b2b20;
+    flex-shrink: 0;
+}
+
+.chip-text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3.5px;
+}
+
+.chip-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    font-size: 12.5px;
+    color: #111;
+}
+
+.chip-name {
+    font-size: 11.5px;
+    color: #4a4a3a;
+    white-space: nowrap;
+}
+
+.chip-param-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    padding: 1.5px 4.5px;
+    border-radius: 3px;
+    background: rgba(184, 59, 36, 0.11);
+    color: #8f2916;
+    border: 1px solid rgba(184, 59, 36, 0.25);
+    white-space: nowrap;
+}
+
+.chip-param-dot {
+    font-size: 10px;
+    color: #8a8a78;
+    margin-left: -1px;
+}
+
+.chip-caret {
+    font-size: 10px;
+    color: #666;
+    margin-left: 1px;
+}
+
+.chain-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    padding: 0;
+    border: none;
+    border-left: 1px solid rgba(0, 0, 0, 0.08);
+    background: transparent;
+    color: #888;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.1s ease, color 0.1s ease;
+}
+
+.chain-chip-remove:hover {
+    background: #f5d8d2;
+    color: #a12312;
+}
+
+.chain-seed-arrow {
+    font-size: 11px;
+    color: #777768;
+    padding: 0 1px;
+    user-select: none;
+}
+
+.base-inline-stepper {
+    display: inline-flex;
+    align-items: stretch;
+    border-left: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.base-step-btn {
+    width: 17px;
+    padding: 0;
+    border: none;
+    background: rgba(255, 255, 255, 0.35);
+    color: #333;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.1s ease;
+}
+
+.base-step-btn + .base-step-btn {
+    border-left: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.base-step-btn:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.base-step-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.chain-clear-btn {
+    height: 24px;
+    padding: 0 6px;
+    font-family: sans-serif;
+    font-size: 10.5px;
+    color: #666;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.chain-clear-btn:hover {
+    color: #a12312;
+    border-color: rgba(161, 35, 18, 0.3);
+    background: rgba(161, 35, 18, 0.06);
+}
+
+/* ============================================================================
+ * Contextual Workbench Panel (Parameters, Operator Picker, Base Selector)
+ * ============================================================================ */
+
+.recipe-workbench {
+    width: 100%;
+    box-sizing: border-box;
+    background: #fafaf5;
+    border: 1px solid #aba999;
+    border-radius: 6px;
+    padding: 8px 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+    text-align: left;
+    font-family: sans-serif;
+    font-size: 12px;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.09);
+}
+
+.wb-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 12px;
+    color: #252519;
+}
+
+.wb-title-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+.wb-op-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: rgba(184, 59, 36, 0.12);
+    color: #8f2916;
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.wb-equiv-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: #666;
+    background: rgba(0, 0, 0, 0.05);
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.wb-subtitle {
+    color: #5a5a4a;
+    font-size: 11.5px;
+}
+
+.wb-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.wb-action-btn {
+    padding: 2px 7px;
+    font-size: 11px;
+    font-family: sans-serif;
+    background: #f0f0e5;
+    color: #252519;
+    border: 1px solid #999;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.wb-action-btn:hover {
+    background: #e4e4d6;
+    border-color: #333;
+}
+
+.wb-action-btn.active {
+    background: #252519;
+    color: #fafaf5;
+    border-color: #252519;
+}
+
+.wb-danger-btn:hover {
+    background: #f7dbd6;
+    border-color: #b83b24;
+    color: #8f2010;
+}
+
+.wb-close-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: #666;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.wb-close-btn:hover {
+    background: rgba(0, 0, 0, 0.08);
+    color: #111;
+}
+
+/* Parameter Sliders & Pills Section */
+.wb-param-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #f3f2e8;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 5px;
+    padding: 7px 9px;
+}
+
+.wb-param-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wb-param-label {
+    font-variant: normal;
+    font-weight: 600;
+    font-size: 11.5px;
+    color: #333326;
+    min-width: 145px;
+}
+
+.wb-param-sublabel {
+    font-size: 11px;
+    font-weight: 600;
+    color: #555544;
+    margin-right: 2px;
+}
+
+.wb-slider {
+    width: 140px;
+    accent-color: #b83b24;
+    cursor: pointer;
+    margin: 0;
+}
+
+.wb-num-input {
+    width: 58px;
+    padding: 2px 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    border: 1px solid #999;
+    border-radius: 3px;
+    background: #fafaf5;
+    color: #252519;
+}
+
+.wb-pills-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+.wb-pill {
+    padding: 2px 6px;
+    font-family: sans-serif;
+    font-size: 11px;
+    color: #333324;
+    background: #fafaf5;
+    border: 1px solid #aaa89a;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.1s ease;
+}
+
+.wb-pill:hover {
+    background: #e8e7da;
+    border-color: #555;
+}
+
+.wb-pill.active {
+    background: #b83b24;
+    color: #fff;
+    border-color: #962b17;
+}
+
+.wb-pill.wb-pill-empty {
+    opacity: 0.5;
+    border-style: dashed;
+}
+
+.wb-johnson-select {
+    min-width: 245px;
+    max-width: 310px;
+}
+
+.wb-tip-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11px;
+    color: #555544;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(0, 0, 0, 0.12);
+}
+
+/* Operator & Base Card Grids */
+.wb-op-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wb-tabs-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.wb-tabs-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #555544;
+    margin-right: 2px;
+}
+
+.wb-tab-btn {
+    padding: 2px 8px;
+    font-family: sans-serif;
+    font-size: 11px;
+    color: #3a3a2c;
+    background: #f0f0e5;
+    border: 1px solid #b5b4a6;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.1s ease;
+}
+
+.wb-tab-btn:hover {
+    background: #e4e4d6;
+    border-color: #666;
+}
+
+.wb-tab-btn.active {
+    background: #252519;
+    color: #fafaf5;
+    border-color: #252519;
+}
+
+.wb-op-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+    gap: 5px;
+}
+
+.wb-base-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 5px;
+}
+
+.wb-card {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: #f4f4eb;
+    border: 1px solid #bab9aa;
+    border-radius: 4px;
+    color: #252519;
+    cursor: pointer;
+    text-align: left;
+    font-family: sans-serif;
+    transition: all 0.1s ease;
+}
+
+.wb-card:hover {
+    background: #eae9dc;
+    border-color: #444;
+    transform: translateY(-1px);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.wb-card.active {
+    background: #fff6f2;
+    border-color: #b83b24;
+    box-shadow: inset 0 0 0 1px #b83b24;
+}
+
+.wb-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    color: #252519;
+}
+
+.wb-card-icon .op-svg {
+    width: 22px;
+    height: 22px;
+}
+
+.wb-card-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.wb-card-top {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.wb-card-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #111;
+}
+
+.wb-card-code i {
+    font-weight: 400;
+    font-size: 10px;
+    color: #666;
+}
+
+.wb-card-param-star {
+    font-size: 10px;
+    color: #b83b24;
+}
+
+.wb-card-name {
+    font-size: 10.5px;
+    color: #4a4a3a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wb-hover-bar {
+    padding: 4px 7px;
+    background: #f0efe4;
+    border-radius: 3px;
+    font-size: 11px;
+    color: #444433;
+    min-height: 16px;
+}
+
+.wb-hover-bar code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #8f2916;
+}
+
+

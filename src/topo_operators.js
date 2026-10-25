@@ -633,9 +633,9 @@ export const insetN = function (poly, n = 0, inset_dist = 0.5, popout_dist = -0.
 // extrudeN
 // ------------------------------------------------------------------------------------------
 // for compatibility with older operator spec
-export const extrudeN = function (poly, n) {
-  const newpoly = insetN(poly, n, 0.0, 0.3);
-  newpoly.name = `x${n === 0 ? '' : n}${poly.name}`;
+export const extrudeN = function (poly, n = 0, popout_dist = 0.3) {
+  const newpoly = insetN(poly, n, 0.0, popout_dist);
+  newpoly.name = `x${!n ? '' : n}${poly.name}`;
   return newpoly;
 };
 
